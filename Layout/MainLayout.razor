@@ -1,0 +1,43 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@using EventEaseApp.Services
+@inject IUserSessionService UserSessionService
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4 d-flex justify-content-between align-items-center">
+            <span class="text-muted">
+                <i class="fa-solid fa-user me-1"></i>
+                @if (UserSessionService.CurrentFullName is null)
+                {
+                    <span>Nessuna registrazione effettuata in questa sessione</span>
+                }
+                else
+                {
+                    <span>Sessione: @UserSessionService.CurrentFullName (@UserSessionService.CurrentEmail)</span>
+                }
+            </span>
+            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        UserSessionService.OnChange += StateHasChanged;
+    }
+
+    public void Dispose()
+    {
+        UserSessionService.OnChange -= StateHasChanged;
+    }
+}

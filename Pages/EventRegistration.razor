@@ -1,0 +1,133 @@
+@page "/events/{EventId:guid}/registrazione"
+@using EventEaseApp.Models
+@using EventEaseApp.Services
+@inject IEventService EventService
+@inject IAttendanceService AttendanceService
+@inject IUserSessionService UserSessionService
+
+<PageTitle>Registrazione evento</PageTitle>
+
+@if (_event is null)
+{
+    <div class="alert alert-warning" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+        Nessun evento trovato per il percorso richiesto.
+    </div>
+    <a class="btn btn-secondary" href="events">
+        <i class="fa-solid fa-arrow-left me-1"></i>Torna all'elenco eventi
+    </a>
+}
+else if (_submitted)
+{
+    <div class="alert alert-success">
+        <i class="fa-solid fa-circle-check me-1"></i>
+        Registrazione confermata per <strong>@_event.Title</strong>, @_registration.FullName!
+    </div>
+    <a class="btn btn-outline-secondary" href="events">
+        <i class="fa-solid fa-arrow-left me-1"></i>Torna all'elenco eventi
+    </a>
+}
+else
+{
+    <h1><i class="fa-solid fa-user-plus me-2"></i>Registrazione: @_event.Title</h1>
+
+    @if (UserSessionService.IsRegisteredFor(_event.Id))
+    {
+        <div class="alert alert-info" role="alert">
+            <i class="fa-solid fa-circle-info me-1"></i>
+            Hai già una registrazione per questo evento in questa sessione. Puoi comunque inviarne un'altra.
+        </div>
+    }
+
+    <EditForm Model="_registration" OnValidSubmit="HandleValidSubmit" OnInvalidSubmit="HandleInvalidSubmit" class="mb-3">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
+
+        <div class="mb-3">
+            <label class="form-label" for="fullName">Nome e cognome</label>
+            <InputText class="form-control" id="fullName" @bind-Value="_registration.FullName" />
+            <ValidationMessage For="@(() => _registration.FullName)" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="email">Email</label>
+            <InputText class="form-control" id="email" @bind-Value="_registration.Email" />
+            <ValidationMessage For="@(() => _registration.Email)" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="seats">Numero di posti</label>
+            <InputNumber class="form-control" id="seats" @bind-Value="_registration.Seats" />
+            <ValidationMessage For="@(() => _registration.Seats)" class="text-danger" />
+        </div>
+
+        @if (_hasSubmitError)
+        {
+            <div class="alert alert-danger py-2" role="alert">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                Correggi i campi evidenziati prima di confermare la registrazione.
+            </div>
+        }
+
+        @if (_hasSaveError)
+        {
+            <div class="alert alert-danger py-2" role="alert">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                Impossibile salvare la registrazione in locale (spazio di archiviazione esaurito o non disponibile). Riprova.
+            </div>
+        }
+
+        <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-check me-1"></i>Conferma registrazione
+        </button>
+    </EditForm>
+
+    <a class="btn btn-outline-secondary" href="@($"events/{_event.Id}")">
+        <i class="fa-solid fa-arrow-left me-1"></i>Torna ai dettagli evento
+    </a>
+}
+
+@code {
+    [Parameter]
+    public Guid EventId { get; set; }
+
+    private Event? _event;
+    private EventRegistrationInfo _registration = new();
+    private bool _submitted;
+    private bool _hasSubmitError;
+    private bool _hasSaveError;
+
+    protected override void OnInitialized()
+    {
+        _event = EventService.GetById(EventId);
+        _registration = new EventRegistrationInfo
+        {
+            EventId = EventId,
+            FullName = UserSessionService.CurrentFullName ?? string.Empty,
+            Email = UserSessionService.CurrentEmail ?? string.Empty
+        };
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        _hasSubmitError = false;
+        _hasSaveError = false;
+
+        var record = await AttendanceService.RegisterAsync(EventId, _registration.FullName, _registration.Email, _registration.Seats);
+
+        if (record is null)
+        {
+            _hasSaveError = true;
+            return;
+        }
+
+        UserSessionService.SetCurrentUser(_registration.FullName, _registration.Email);
+        UserSessionService.MarkRegistered(EventId);
+        _submitted = true;
+    }
+
+    private void HandleInvalidSubmit()
+    {
+        _hasSubmitError = true;
+    }
+}

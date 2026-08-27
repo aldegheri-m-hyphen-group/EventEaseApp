@@ -1,0 +1,95 @@
+@using EventEaseApp.Models
+
+@if (Event is null)
+{
+    <div class="alert alert-danger" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i>Dati evento non disponibili.
+    </div>
+}
+else
+{
+    <div class="card mb-3 shadow-sm @(HasValidationErrors ? "border-warning" : null)">
+        <div class="card-body">
+            @if (HasValidationErrors)
+            {
+                <div class="alert alert-warning py-2 mb-2" role="alert">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                    Dati evento non validi: @string.Join(", ", _validationErrors)
+                </div>
+            }
+
+            <h5 class="card-title">@DisplayTitle</h5>
+            <h6 class="card-subtitle mb-2 text-muted">
+                <i class="fa-solid fa-calendar-day me-1"></i>@DisplayDate
+                @if (Event.Time is not null)
+                {
+                    <span> - @Event.Time.Value.ToString(@"hh\:mm")</span>
+                }
+            </h6>
+            @if (!string.IsNullOrWhiteSpace(Event.Location))
+            {
+                <p class="card-text mb-2"><i class="fa-solid fa-location-dot me-1"></i>@Event.Location</p>
+            }
+
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="@InterestedInputId"
+                       checked="@IsInterested" disabled="@HasValidationErrors" @onchange="OnInterestedChangedAsync" />
+                <label class="form-check-label" for="@InterestedInputId">Interessato</label>
+            </div>
+
+            <a class="btn btn-primary btn-sm @(HasValidationErrors ? "disabled" : null)"
+               href="@($"events/{Event.Id}")" aria-disabled="@HasValidationErrors">
+                <i class="fa-solid fa-circle-info me-1"></i>Dettagli
+            </a>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Event Event { get; set; } = default!;
+
+    [Parameter]
+    public bool IsInterested { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> IsInterestedChanged { get; set; }
+
+    private readonly List<string> _validationErrors = new();
+    private bool HasValidationErrors => _validationErrors.Count > 0;
+    private string DisplayTitle => string.IsNullOrWhiteSpace(Event?.Title) ? "(titolo mancante)" : Event.Title;
+    private string DisplayDate => Event is not null && Event.Date != default ? Event.Date.ToString("dd/MM/yyyy") : "Data non definita";
+    private string InterestedInputId => $"interested-{Event?.Id}";
+
+    // Rivalida i dati ricevuti ad ogni cambio di parametro, non solo alla creazione del componente.
+    protected override void OnParametersSet()
+    {
+        _validationErrors.Clear();
+
+        if (Event is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(Event.Title))
+        {
+            _validationErrors.Add("titolo mancante");
+        }
+
+        if (Event.Date == default)
+        {
+            _validationErrors.Add("data non valida");
+        }
+    }
+
+    private async Task OnInterestedChangedAsync(ChangeEventArgs e)
+    {
+        if (HasValidationErrors)
+        {
+            return;
+        }
+
+        IsInterested = e.Value is bool value && value;
+        await IsInterestedChanged.InvokeAsync(IsInterested);
+    }
+}

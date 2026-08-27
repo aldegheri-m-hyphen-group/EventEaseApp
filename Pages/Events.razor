@@ -1,0 +1,66 @@
+@page "/events"
+@using EventEaseApp.Models
+@using EventEaseApp.Services
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@inject IEventService EventService
+
+<PageTitle>Eventi</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0"><i class="fa-solid fa-calendar-days me-2"></i>Eventi</h1>
+    <a class="btn btn-success" href="events/nuovo">
+        <i class="fa-solid fa-plus me-1"></i>Nuovo evento
+    </a>
+</div>
+
+@if (Deleted == true)
+{
+    <div class="alert alert-success" role="alert">
+        <i class="fa-solid fa-circle-check me-1"></i>Evento eliminato con successo.
+    </div>
+}
+
+@if (_events.Count == 0)
+{
+    <p class="text-muted">Nessun evento disponibile al momento.</p>
+}
+else
+{
+    <p class="text-muted">
+        Sei interessato a <strong>@_interestedCount</strong> su @_events.Count eventi.
+    </p>
+
+    <div class="row" style="max-height: 70vh; overflow-y: auto;">
+        <Virtualize Items="_events" Context="ev" ItemSize="200">
+            <div class="col-md-4" @key="ev.Id">
+                <EventCard Event="ev" IsInterested="ev.IsInterested" IsInterestedChanged="isInterested => OnInterestedChanged(ev, isInterested)" />
+            </div>
+        </Virtualize>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "deleted")]
+    public bool? Deleted { get; set; }
+
+    private List<Event> _events = new();
+    private int _interestedCount;
+
+    protected override void OnInitialized()
+    {
+        _events = EventService.GetEvents().ToList();
+        _interestedCount = _events.Count(e => e.IsInterested);
+    }
+
+    // Evita di ricalcolare il conteggio con LINQ ad ogni render: costoso con molti eventi.
+    private void OnInterestedChanged(Event ev, bool isInterested)
+    {
+        if (ev.IsInterested == isInterested)
+        {
+            return;
+        }
+
+        ev.IsInterested = isInterested;
+        _interestedCount += isInterested ? 1 : -1;
+    }
+}

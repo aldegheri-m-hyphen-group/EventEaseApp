@@ -1,0 +1,30 @@
+﻿@using EventEaseApp.Services
+@inject IEventService EventService
+@inject IAttendanceService AttendanceService
+
+@if (_isInitialized)
+{
+    <Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+        <Found Context="routeData">
+            <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)"/>
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        </Found>
+    </Router>
+}
+else
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="mt-2">Caricamento dati...</p>
+    </div>
+}
+
+@code {
+    private bool _isInitialized;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Task.WhenAll(EventService.InitializeAsync(), AttendanceService.InitializeAsync());
+        _isInitialized = true;
+    }
+}

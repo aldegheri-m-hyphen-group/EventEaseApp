@@ -1,0 +1,146 @@
+@page "/events/nuovo"
+@page "/events/{EventId:guid}/modifica"
+@using EventEaseApp.Models
+@using EventEaseApp.Services
+@inject IEventService EventService
+
+<PageTitle>@(_isEdit ? "Modifica evento" : "Nuovo evento")</PageTitle>
+
+@if (_notFound)
+{
+    <div class="alert alert-warning" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+        Nessun evento trovato per il percorso richiesto.
+    </div>
+    <a class="btn btn-secondary" href="events">
+        <i class="fa-solid fa-arrow-left me-1"></i>Torna all'elenco eventi
+    </a>
+}
+else
+{
+    <h1>
+        <i class="fa-solid @(_isEdit ? "fa-pen" : "fa-plus") me-2"></i>
+        @(_isEdit ? "Modifica evento" : "Nuovo evento")
+    </h1>
+
+    @if (_saved)
+    {
+        <div class="alert alert-success" role="alert">
+            <i class="fa-solid fa-circle-check me-1"></i>
+            Evento "@_event.Title" salvato con successo.
+        </div>
+        <div class="d-flex gap-2">
+            <a class="btn btn-primary" href="@($"events/{_event.Id}")">
+                <i class="fa-solid fa-circle-info me-1"></i>Vai ai dettagli
+            </a>
+            <a class="btn btn-outline-secondary" href="events">
+                <i class="fa-solid fa-arrow-left me-1"></i>Torna all'elenco eventi
+            </a>
+        </div>
+    }
+    else
+    {
+        <EditForm Model="_event" OnValidSubmit="HandleValidSubmit" OnInvalidSubmit="HandleInvalidSubmit" class="mb-3">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+
+            <div class="mb-3">
+                <label class="form-label" for="title">Titolo</label>
+                <InputText class="form-control" id="title" @bind-Value="_event.Title" />
+                <ValidationMessage For="@(() => _event.Title)" class="text-danger" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="date">Data</label>
+                <InputDate class="form-control" id="date" @bind-Value="_event.Date" />
+                <ValidationMessage For="@(() => _event.Date)" class="text-danger" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="location">Luogo</label>
+                <InputText class="form-control" id="location" @bind-Value="_event.Location" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="description">Descrizione</label>
+                <InputTextArea class="form-control" id="description" @bind-Value="_event.Description" />
+            </div>
+
+            @if (_hasSubmitError)
+            {
+                <div class="alert alert-danger py-2" role="alert">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                    Correggi i campi evidenziati prima di salvare l'evento.
+                </div>
+            }
+
+            @if (_hasSaveError)
+            {
+                <div class="alert alert-danger py-2" role="alert">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                    Impossibile salvare l'evento in locale (spazio di archiviazione esaurito o non disponibile). Riprova.
+                </div>
+            }
+
+            <button type="submit" class="btn btn-primary">
+                <i class="fa-solid fa-check me-1"></i>Salva
+            </button>
+            <a class="btn btn-outline-secondary" href="events">Annulla</a>
+        </EditForm>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid? EventId { get; set; }
+
+    private Event _event = new();
+    private bool _isEdit;
+    private bool _notFound;
+    private bool _hasSubmitError;
+    private bool _hasSaveError;
+    private bool _saved;
+
+    protected override void OnInitialized()
+    {
+        _isEdit = EventId is not null;
+
+        if (!_isEdit)
+        {
+            return;
+        }
+
+        var existing = EventService.GetById(EventId!.Value);
+
+        if (existing is null)
+        {
+            _notFound = true;
+            return;
+        }
+
+        _event = existing;
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        _hasSubmitError = false;
+        _hasSaveError = false;
+
+        var saved = _isEdit
+            ? await EventService.UpdateAsync(_event)
+            : await EventService.AddAsync(_event);
+
+        if (!saved)
+        {
+            _hasSaveError = true;
+            return;
+        }
+
+        _saved = true;
+    }
+
+    private void HandleInvalidSubmit()
+    {
+        _hasSubmitError = true;
+    }
+}

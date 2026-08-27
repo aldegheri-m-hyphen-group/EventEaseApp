@@ -1,0 +1,79 @@
+@page "/events/{EventId:guid}/presenze"
+@using EventEaseApp.Models
+@using EventEaseApp.Services
+@inject IEventService EventService
+@inject IAttendanceService AttendanceService
+
+<PageTitle>Presenze evento</PageTitle>
+
+@if (_event is null)
+{
+    <div class="alert alert-warning" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+        Nessun evento trovato per il percorso richiesto.
+    </div>
+    <a class="btn btn-secondary" href="events">
+        <i class="fa-solid fa-arrow-left me-1"></i>Torna all'elenco eventi
+    </a>
+}
+else
+{
+    <h1><i class="fa-solid fa-users me-2"></i>Presenze: @_event.Title</h1>
+
+    @if (_attendances.Count == 0)
+    {
+        <p class="text-muted">Nessuna registrazione ricevuta per questo evento.</p>
+    }
+    else
+    {
+        <p class="text-muted">
+            <strong>@_attendances.Count</strong> registrazioni, per un totale di <strong>@_totalSeats</strong> posti.
+        </p>
+
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Nome</th>
+                    <th>Email</th>
+                    <th>Posti</th>
+                    <th>Data registrazione</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var attendance in _attendances)
+                {
+                    <tr @key="attendance.Id">
+                        <td>@attendance.FullName</td>
+                        <td>@attendance.Email</td>
+                        <td>@attendance.Seats</td>
+                        <td>@attendance.RegisteredAt.ToString("dd/MM/yyyy HH:mm")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    <a class="btn btn-outline-secondary" href="@($"events/{_event.Id}")">
+        <i class="fa-solid fa-arrow-left me-1"></i>Torna ai dettagli evento
+    </a>
+}
+
+@code {
+    [Parameter]
+    public Guid EventId { get; set; }
+
+    private Event? _event;
+    private IReadOnlyList<AttendanceRecord> _attendances = Array.Empty<AttendanceRecord>();
+    private int _totalSeats;
+
+    protected override void OnInitialized()
+    {
+        _event = EventService.GetById(EventId);
+
+        if (_event is not null)
+        {
+            _attendances = AttendanceService.GetByEvent(EventId);
+            _totalSeats = AttendanceService.GetTotalSeats(EventId);
+        }
+    }
+}

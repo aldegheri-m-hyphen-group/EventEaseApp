@@ -1,0 +1,106 @@
+@page "/events/{EventId:guid}"
+@using EventEaseApp.Models
+@using EventEaseApp.Services
+@inject IEventService EventService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Dettagli evento</PageTitle>
+
+@if (_event is null)
+{
+    <div class="alert alert-warning" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+        Nessun evento trovato per il percorso richiesto.
+    </div>
+    <a class="btn btn-secondary" href="events">
+        <i class="fa-solid fa-arrow-left me-1"></i>Torna all'elenco eventi
+    </a>
+}
+else
+{
+    <h1>@_event.Title</h1>
+
+    <ul class="list-group list-group-flush mb-3">
+        <li class="list-group-item">
+            <i class="fa-solid fa-calendar-day me-1"></i>@_event.Date.ToString("dd/MM/yyyy")
+            @if (_event.Time is not null)
+            {
+                <span> - @_event.Time.Value.ToString(@"hh\:mm")</span>
+            }
+        </li>
+        @if (!string.IsNullOrWhiteSpace(_event.Location))
+        {
+            <li class="list-group-item"><i class="fa-solid fa-location-dot me-1"></i>@_event.Location</li>
+        }
+        @if (!string.IsNullOrWhiteSpace(_event.Description))
+        {
+            <li class="list-group-item">@_event.Description</li>
+        }
+    </ul>
+
+    <div class="d-flex gap-2 mb-3">
+        <a class="btn btn-primary" href="@($"events/{_event.Id}/registrazione")">
+            <i class="fa-solid fa-user-plus me-1"></i>Registrati
+        </a>
+        <a class="btn btn-outline-secondary" href="@($"events/{_event.Id}/presenze")">
+            <i class="fa-solid fa-users me-1"></i>Vedi presenze
+        </a>
+        <a class="btn btn-outline-secondary" href="@($"events/{_event.Id}/modifica")">
+            <i class="fa-solid fa-pen me-1"></i>Modifica
+        </a>
+        <a class="btn btn-outline-secondary" href="events">
+            <i class="fa-solid fa-arrow-left me-1"></i>Torna all'elenco eventi
+        </a>
+    </div>
+
+    @if (!_confirmDelete)
+    {
+        <button type="button" class="btn btn-outline-danger" @onclick="() => _confirmDelete = true">
+            <i class="fa-solid fa-trash me-1"></i>Elimina evento
+        </button>
+    }
+    else
+    {
+        <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+            <span>Confermi l'eliminazione di questo evento?</span>
+            <button type="button" class="btn btn-danger btn-sm" @onclick="HandleDeleteAsync">Sì, elimina</button>
+            <button type="button" class="btn btn-secondary btn-sm" @onclick="() => _confirmDelete = false">Annulla</button>
+        </div>
+    }
+
+    @if (_hasDeleteError)
+    {
+        <div class="alert alert-danger py-2 mt-2" role="alert">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+            Impossibile eliminare l'evento in locale (spazio di archiviazione esaurito o non disponibile). Riprova.
+        </div>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid EventId { get; set; }
+
+    private Event? _event;
+    private bool _confirmDelete;
+    private bool _hasDeleteError;
+
+    protected override void OnInitialized()
+    {
+        _event = EventService.GetById(EventId);
+    }
+
+    private async Task HandleDeleteAsync()
+    {
+        var deleted = await EventService.DeleteAsync(EventId);
+
+        if (!deleted)
+        {
+            _confirmDelete = false;
+            _hasDeleteError = true;
+            return;
+        }
+
+        NavigationManager.NavigateTo("events?deleted=true");
+    }
+}
